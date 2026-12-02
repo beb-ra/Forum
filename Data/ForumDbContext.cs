@@ -31,13 +31,15 @@ public class ForumDbContext : DbContext
             e.Property(x => x.UserId).HasColumnName("user_id");
             e.Property(x => x.Username).HasColumnName("username").HasMaxLength(50).IsRequired();
             e.Property(x => x.Email).HasColumnName("email").HasMaxLength(255).IsRequired();
-            e.HasIndex(x => x.Email).IsUnique();
             e.Property(x => x.PasswordHash).HasColumnName("password_hash").HasMaxLength(255).IsRequired();
             e.Property(x => x.RegistrationDate).HasColumnName("registration_date").HasDefaultValueSql("NOW()");
             e.Property(x => x.IsDeleted).HasColumnName("is_deleted").HasDefaultValue(false);
             e.Property(x => x.ImageUrl).HasColumnName("image_url");
-            e.Property(x => x.Description).HasColumnName("description");
+            e.Property(x => x.Description).HasColumnName("description").HasMaxLength(5000);
             e.Property(x => x.LastActivity).HasColumnName("last_activity").HasDefaultValueSql("NOW()");
+
+            e.HasIndex(x => x.Email).IsUnique();
+            e.HasIndex(x => x.Username).IsUnique();
         });
 
         mb.Entity<Subforum>(e =>
@@ -46,8 +48,10 @@ public class ForumDbContext : DbContext
             e.HasKey(x => x.SubforumId);
             e.Property(x => x.SubforumId).HasColumnName("subforum_id");
             e.Property(x => x.Name).HasColumnName("name").HasMaxLength(50).IsRequired();
-            e.Property(x => x.Description).HasColumnName("description");
+            e.Property(x => x.Description).HasColumnName("description").HasMaxLength(10000);
             e.Property(x => x.IsDeleted).HasColumnName("is_deleted").HasDefaultValue(false);
+
+            e.HasIndex(x => x.Name).IsUnique();
         });
 
         mb.Entity<Tag>(e =>
@@ -56,6 +60,7 @@ public class ForumDbContext : DbContext
             e.HasKey(x => x.TagId);
             e.Property(x => x.TagId).HasColumnName("tag_id");
             e.Property(x => x.Name).HasColumnName("name").HasMaxLength(20).IsRequired();
+
             e.HasIndex(x => x.Name).IsUnique();
         });
 
@@ -65,6 +70,7 @@ public class ForumDbContext : DbContext
             e.HasKey(x => x.RoleId);
             e.Property(x => x.RoleId).HasColumnName("role_id");
             e.Property(x => x.RoleName).HasColumnName("role_name").HasMaxLength(20).IsRequired();
+
             e.HasIndex(x => x.RoleName).IsUnique();
         });
 
@@ -174,7 +180,7 @@ public class ForumDbContext : DbContext
             e.Property(x => x.UserId).HasColumnName("user_id").IsRequired();
             e.Property(x => x.SubforumId).HasColumnName("subforum_id");
             e.Property(x => x.BannedBy).HasColumnName("banned_by");
-            e.Property(x => x.BanReason).HasColumnName("ban_reason");
+            e.Property(x => x.BanReason).HasColumnName("ban_reason").HasMaxLength(2000);
             e.Property(x => x.BannedDate).HasColumnName("banned_date").HasDefaultValueSql("NOW()");
             e.Property(x => x.ExpiresDate).HasColumnName("expires_date");
 
@@ -238,7 +244,7 @@ public class ForumDbContext : DbContext
             e.Property(x => x.UserId).HasColumnName("user_id").IsRequired();
             e.Property(x => x.SenderId).HasColumnName("sender_id");
             e.Property(x => x.Type).HasColumnName("type").IsRequired();
-            e.Property(x => x.Message).HasColumnName("message").IsRequired();
+            e.Property(x => x.Message).HasColumnName("message").HasMaxLength(1000).IsRequired();
             e.Property(x => x.CommentId).HasColumnName("comment_id");
             e.Property(x => x.BanId).HasColumnName("ban_id");
             e.Property(x => x.PostId).HasColumnName("post_id");

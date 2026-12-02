@@ -32,7 +32,8 @@ namespace ForumWebAPI.Migrations
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("BanId"));
 
                     b.Property<string>("BanReason")
-                        .HasColumnType("text")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
                         .HasColumnName("ban_reason");
 
                     b.Property<int?>("BannedBy")
@@ -85,7 +86,8 @@ namespace ForumWebAPI.Migrations
                         .HasColumnName("author_id");
 
                     b.Property<string>("Content")
-                        .HasColumnType("text")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
                         .HasColumnName("content");
 
                     b.Property<DateTime>("CreationDate")
@@ -177,7 +179,8 @@ namespace ForumWebAPI.Migrations
 
                     b.Property<string>("Message")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
                         .HasColumnName("message");
 
                     b.Property<int?>("PostId")
@@ -218,7 +221,8 @@ namespace ForumWebAPI.Migrations
 
                     b.Property<string>("Content")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(10000)
+                        .HasColumnType("character varying(10000)")
                         .HasColumnName("content");
 
                     b.Property<DateTime>("CreationDate")
@@ -342,7 +346,8 @@ namespace ForumWebAPI.Migrations
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("SubforumId"));
 
                     b.Property<string>("Description")
-                        .HasColumnType("text")
+                        .HasMaxLength(10000)
+                        .HasColumnType("character varying(10000)")
                         .HasColumnName("description");
 
                     b.Property<bool>("IsDeleted")
@@ -358,6 +363,9 @@ namespace ForumWebAPI.Migrations
                         .HasColumnName("name");
 
                     b.HasKey("SubforumId");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
 
                     b.ToTable("subforums", (string)null);
                 });
@@ -436,7 +444,8 @@ namespace ForumWebAPI.Migrations
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("UserId"));
 
                     b.Property<string>("Description")
-                        .HasColumnType("text")
+                        .HasMaxLength(5000)
+                        .HasColumnType("character varying(5000)")
                         .HasColumnName("description");
 
                     b.Property<string>("Email")
@@ -482,6 +491,9 @@ namespace ForumWebAPI.Migrations
                     b.HasKey("UserId");
 
                     b.HasIndex("Email")
+                        .IsUnique();
+
+                    b.HasIndex("Username")
                         .IsUnique();
 
                     b.ToTable("users", (string)null);
