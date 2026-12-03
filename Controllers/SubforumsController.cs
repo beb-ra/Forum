@@ -11,6 +11,9 @@ using ForumWebAPI.Data.Repositories;
 using System.Data;
 using Microsoft.AspNetCore.Authorization;
 using ForumWebAPI.Extensions;
+using static ForumWebAPI.Controllers.PostsController;
+using static ForumWebAPI.Controllers.UsersController;
+using System.Drawing.Printing;
 
 namespace ForumWebAPI.Controllers
 {
@@ -55,13 +58,56 @@ namespace ForumWebAPI.Controllers
             return CreatedAtRoute("GetSubforum", new { id = subforum.SubforumId }, subforum);
         }
 
-
         [HttpGet(Name = "GetAllSubforums")]
         [AllowAnonymous]
         public ActionResult<IEnumerable<Subforum>> Get()
         {
-            var subforum = _subforumRepository.Get();
-            return Ok(subforum);
+            var subforums = _subforumRepository.Get().ToList();
+
+            if (User.Identity?.IsAuthenticated == true)
+            {
+                var claims = User.FindAll("SubforumRole").Select(c => c.Value).ToList();
+
+                var moderatedSubforumIds = claims
+                    .Where(r => r.EndsWith(":Moderator"))
+                    .Select(r => r.Split(':')[0])
+                    .Where(idStr => int.TryParse(idStr, out _))
+                    .Select(int.Parse)
+                    .ToList();
+
+                if (moderatedSubforumIds.Any())
+                {
+                    var moderated = subforums.Where(s => moderatedSubforumIds.Contains(s.SubforumId)).ToList();
+                    var others = subforums.Where(s => !moderatedSubforumIds.Contains(s.SubforumId)).ToList();
+
+                    return Ok(moderated.Concat(others));
+                }
+            }
+            return Ok(subforums);
+        }
+
+        [HttpGet("search", Name = "GetSubforums")]
+        public async Task<ActionResult<PageResult<SubforumDto>>> Get(string search = null)
+        {
+            var query = _subforumRepository.Get()
+                .Where(s => !s.IsDeleted);
+
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                var term = $"%{search.Trim()}%";
+                query = query.Where(s =>
+                    EF.Functions.ILike(s.Name, term));
+            }
+
+            var result = await query
+                .Select(u => new SubforumDto
+                {
+                    SubforumId = u.SubforumId,
+                    Name = u.Name,
+                    Description = u.Description
+                }).ToListAsync();
+
+            return Ok(new PageResult<SubforumDto> { Items = result });
         }
 
         [HttpGet("{id}", Name = "GetSubforum")]
@@ -78,8 +124,15 @@ namespace ForumWebAPI.Controllers
             return Ok(subforums);
         }
 
+        public class UpdateSubforumRequest
+        {
+            public string Name { get; set; } = null!;
+            public string? Description { get; set; }
+        }
+
+
         [HttpPut("{id}")]
-        public IActionResult Update(int Id, [FromBody] Subforum updatedSubforum)
+        public IActionResult Update(int Id, [FromBody] UpdateSubforumRequest updatedSubforum)
         {
             if (updatedSubforum == null)
             {
@@ -114,6 +167,13 @@ namespace ForumWebAPI.Controllers
             }
 
             return Ok(deletedSubforum);
+        }
+
+        public class SubforumDto
+        {
+            public int SubforumId { get; set; }
+            public string Name { get; set; } = null!;
+            public string? Description { get; set; }
         }
     }
 }
