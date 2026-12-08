@@ -277,6 +277,12 @@ namespace ForumWebAPI.Controllers
                 return StatusCode(403, "You are banned in this subforum.");
             }
 
+            var newTitle = string.IsNullOrWhiteSpace(updatedPost.Title) ? null : updatedPost.Title.Trim();
+            if (newTitle == null)
+            {
+                return BadRequest("Post must contain a title");
+            }
+
             var newContent = string.IsNullOrWhiteSpace(updatedPost.Content) ? null : updatedPost.Content.Trim();
             if (newContent == null)
             {
@@ -302,9 +308,9 @@ namespace ForumWebAPI.Controllers
                     }
                 }
             }
-            if (!string.IsNullOrEmpty(updatedPost.Title?.Trim())) { post.Title = updatedPost.Title.Trim(); }
+            post.Title = updatedPost.Title.Trim();
             post.Content = newContent;
-            if (updatedPost.TagId != null) { post.TagId = updatedPost.TagId; }
+            post.TagId = updatedPost.TagId;
             post.IsPinned = updatedPost.IsPinned;
             post.IsClosed = updatedPost.IsClosed;
 
