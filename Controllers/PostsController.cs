@@ -28,15 +28,17 @@ namespace ForumWebAPI.Controllers
         private readonly IBanService _banService;
         private readonly IRepository<Subforum> _subforumRepository;
         private readonly IModerationService _moderationService;
+        private readonly IHardDeleteRepository<Vote> _voteRepository;
 
         public PostsController(ISoftDeleteRepository<Post> postRepository, 
             IBanService banService, IRepository<Subforum> subforumRepository, 
-            IModerationService moderationService)
+            IModerationService moderationService, IHardDeleteRepository<Vote> voteRepository)
         {
             _postRepository = postRepository;
             _banService = banService;
             _subforumRepository = subforumRepository;
             _moderationService = moderationService;
+            _voteRepository = voteRepository;
         }
 
         public class CreatePostRequest
@@ -147,6 +149,8 @@ namespace ForumWebAPI.Controllers
                 query = query.Where(p => p.TagId == tagId.Value);
             }
 
+            int? currentUserId = User.Identity?.IsAuthenticated == true ? User.GetUserId() : null;
+
             if (!string.IsNullOrWhiteSpace(search))
             {
                 var term = $"%{search.Trim()}%";
@@ -180,7 +184,11 @@ namespace ForumWebAPI.Controllers
                     IsPinned = p.IsPinned,
                     IsClosed = p.IsClosed,
                     Images = p.Images.ToList(),
-                    CommentCount = p.Comments.Count(c => !c.IsDeleted)
+                    CommentCount = p.Comments.Count(c => !c.IsDeleted),
+                    UserVote = currentUserId.HasValue ? p.Votes
+                        .Where(v => v.UserId == currentUserId.Value)
+                        .Select(v => v.VoteType)
+                        .FirstOrDefault() : 0
                 })
                 .ToListAsync();
 
@@ -213,6 +221,8 @@ namespace ForumWebAPI.Controllers
                     EF.Functions.ILike(p.Content, term));
             }
 
+            int? currentUserId = User.Identity?.IsAuthenticated == true ? User.GetUserId() : null;
+
             var total = await query.CountAsync();
 
             var result = await query
@@ -232,7 +242,11 @@ namespace ForumWebAPI.Controllers
                     IsPinned = p.IsPinned,
                     IsClosed = p.IsClosed,
                     Images = p.Images.ToList(),
-                    CommentCount = p.Comments.Count(c => !c.IsDeleted)
+                    CommentCount = p.Comments.Count(c => !c.IsDeleted),
+                    UserVote = currentUserId.HasValue ? p.Votes
+                        .Where(v => v.UserId == currentUserId.Value)
+                        .Select(v => v.VoteType)
+                        .FirstOrDefault() : 0
                 })
                 .ToListAsync();
 
@@ -241,11 +255,32 @@ namespace ForumWebAPI.Controllers
 
         [HttpGet("{id}", Name = "GetPost")]
         [AllowAnonymous]
-        public IActionResult Get(int Id)
+        public async Task<ActionResult<PostDto>> Get(int Id)
         {
-            Post? post = _postRepository.Get()
-                .Include(p => p.Images)
-                .FirstOrDefault(p => p.PostId == Id);
+            int? currentUserId = User.Identity?.IsAuthenticated == true ? User.GetUserId() : null;
+
+            var post = await _postRepository.Get()
+                .Where(p => p.PostId == Id)
+                .Select(p => new PostDto
+                {
+                    PostId = p.PostId,
+                    SubforumId = p.SubforumId,
+                    Title = p.Title,
+                    Content = p.Content,
+                    CreationDate = p.CreationDate,
+                    AuthorId = p.AuthorId,
+                    Rating = p.Rating,
+                    TagId = p.TagId,
+                    IsPinned = p.IsPinned,
+                    IsClosed = p.IsClosed,
+                    ModerationStatus = p.ModerationStatus,
+                    Images = p.Images.ToList(),
+                    CommentCount = p.Comments.Count(c => !c.IsDeleted),
+                    UserVote = currentUserId.HasValue
+                        ? p.Votes.Where(v => v.UserId == currentUserId.Value).Select(v => v.VoteType).FirstOrDefault()
+                        : 0
+                })
+                .FirstOrDefaultAsync();
 
             if (post == null)
             {
@@ -352,6 +387,7 @@ namespace ForumWebAPI.Controllers
             public ModerationStatus ModerationStatus { get; set; }
             public List<PostImage> Images { get; set; } = new();
             public int CommentCount { get; set; }
+            public int UserVote { get; set; } // 1 like -1 dislike 0 not voting
         }
     }
 }

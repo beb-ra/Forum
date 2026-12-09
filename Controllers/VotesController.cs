@@ -88,10 +88,18 @@ namespace ForumWebAPI.Controllers
 
             if (existingVote != null)
             {
+                if (existingVote.VoteType == vote.VoteType)
+                {
+                    _voteRepository.Delete(existingVote.VoteId);
+                    var newRating = RecountRating(vote);
+                    return Ok(new { rating = newRating, userVote = 0 });
+                }
+
                 existingVote.VoteType = vote.VoteType;
+                existingVote.VoteDate = DateTime.UtcNow;
                 _voteRepository.Update(existingVote.VoteId, existingVote);
-                RecountRating(vote);
-                return Ok(existingVote);
+                var updatedRating = RecountRating(vote);
+                return Ok(new { rating = updatedRating, userVote = vote.VoteType });
             }
 
             try
@@ -104,15 +112,8 @@ namespace ForumWebAPI.Controllers
             }
 
             RecountRating(vote);
-            return CreatedAtRoute("GetVote", new { id = vote.VoteId }, vote);
-        }
-
-        [HttpGet(Name = "GetAllVotes")]
-        [AllowAnonymous]
-        public ActionResult<IEnumerable<Vote>> Get()
-        {
-            var vote = _voteRepository.Get();
-            return Ok(vote);
+            var createdRating = RecountRating(vote);
+            return Ok(new { rating = createdRating, userVote = vote.VoteType });
         }
 
         [HttpGet("{id}", Name = "GetVote")]
@@ -231,30 +232,33 @@ namespace ForumWebAPI.Controllers
             return Ok(deleted);
         }
 
-        private void RecountRating(Vote vote)
+        private int RecountRating(Vote vote)
         {
             if (vote.PostId != null)
             {
                 var post = _postRepository.Get(vote.PostId.Value);
-                if (post == null) return;
+                if (post == null) return 0;
 
                 post.Rating = _voteRepository.Get()
                     .Where(v => v.PostId == vote.PostId)
                     .Sum(v => v.VoteType);
 
                 _postRepository.Update(post.PostId, post);
+                return post.Rating;
             }
             else if (vote.CommentId != null)
             {
                 var comment = _commentRepository.Get(vote.CommentId.Value);
-                if (comment == null) return;
+                if (comment == null) return 0;
 
                 comment.Rating = _voteRepository.Get()
                     .Where(v => v.CommentId == vote.CommentId)
                     .Sum(v => v.VoteType);
 
                 _commentRepository.Update(comment.CommentId, comment);
+                return comment.Rating;
             }
+            return 0;
         }
     }
 }

@@ -23,10 +23,12 @@ namespace ForumWebAPI.Controllers
     public class SubforumsController : ControllerBase
     {
         private readonly ISoftDeleteRepository<Subforum> _subforumRepository;
+        private readonly ISoftDeleteRepository<Post> _postRepository;
 
-        public SubforumsController(ISoftDeleteRepository<Subforum> subforumRepository)
+        public SubforumsController(ISoftDeleteRepository<Subforum> subforumRepository, ISoftDeleteRepository<Post> postRepository)
         {
             _subforumRepository = subforumRepository;
+            _postRepository = postRepository;
         }
 
         [HttpPost]
@@ -160,10 +162,18 @@ namespace ForumWebAPI.Controllers
             if (!User.IsGlobalAdmin()) return Forbid();
 
             var deletedSubforum = _subforumRepository.Delete(Id);
-
             if (deletedSubforum == null)
             {
                 return NotFound();
+            }
+
+            var subforumPosts = _postRepository.Get()
+                .Where(p => p.SubforumId == Id && !p.IsDeleted)
+                .ToList();
+
+            foreach (var post in subforumPosts)
+            {
+                _postRepository.Delete(post.PostId);
             }
 
             return Ok(deletedSubforum);

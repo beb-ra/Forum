@@ -120,13 +120,18 @@ namespace ForumWebAPI.Controllers
             var query = _commentRepository.Get()
                 .Where(c => c.PostId == postId && c.ParentCommentId == parentCommentId);
 
+            int? currentUserId = User.Identity?.IsAuthenticated == true ? User.GetUserId() : null;
+
             var projected = query.Select(c => new
             {
                 c.CommentId, c.PostId, c.AuthorId,
                 c.Content, c.CreationDate, c.Rating,
                 c.IsDeleted, c.IsPinned, c.ImageUrl,
                 ReplyCount = c.Replies.Count(r => !r.IsDeleted),
-                TotalRepliesRating = c.Replies.Where(r => !r.IsDeleted).Sum(r => (int?)r.Rating) ?? 0
+                TotalRepliesRating = c.Replies.Where(r => !r.IsDeleted).Sum(r => (int?)r.Rating) ?? 0,
+                UserVote = currentUserId.HasValue
+                    ? c.Votes.Where(v => v.UserId == currentUserId.Value).Select(v => v.VoteType)
+                    .FirstOrDefault() : 0
             })
             .Where(x => !x.IsDeleted || x.ReplyCount > 0)
             .OrderByDescending(x =>
@@ -157,7 +162,8 @@ namespace ForumWebAPI.Controllers
                 IsDeleted = x.IsDeleted,
                 IsPinned = x.IsPinned,
                 HasReplies = x.ReplyCount > 0,
-                ImageUrl = x.ImageUrl
+                ImageUrl = x.ImageUrl,
+                UserVote = x.UserVote
             }).ToList();
 
             return Ok(new PageResult<CommentDto>
@@ -248,6 +254,19 @@ namespace ForumWebAPI.Controllers
                 return BadRequest("Comment must contain a text or a image");
             }
 
+            if (updatedComment.IsPinned && !comment.IsPinned)
+            {
+                var otherPinnedComments = _commentRepository.Get()
+                    .Where(c => c.PostId == comment.PostId && c.CommentId != Id && c.IsPinned)
+                    .ToList();
+
+                foreach (var other in otherPinnedComments)
+                {
+                    other.IsPinned = false;
+                    _commentRepository.Update(other.CommentId, other);
+                }
+            }
+
             comment.Content = newContent;
             comment.ImageUrl = newImage;
             comment.IsPinned = updatedComment.IsPinned;
@@ -298,6 +317,7 @@ namespace ForumWebAPI.Controllers
             public bool IsPinned { get; set; }
             public bool HasReplies { get; set; }
             public string? ImageUrl { get; set; }
+            public int UserVote { get; set; } // 1 like -1 dislike 0 not voting
         }
 
         private async Task CreateCommentNotifications(Comment comment, Post post)
